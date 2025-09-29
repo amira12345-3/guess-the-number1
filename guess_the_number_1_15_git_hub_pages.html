@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Guess the Number (1–15)</title>
+  <meta name="description" content="A tiny game to illustrate algorithm efficiency: guess a number 1–15. Includes auto-play demos of linear, random, and binary search." />
+  <style>
+    :root {
+      --bg: #0f172a;         /* slate-900 */
+      --card: #111827;       /* gray-900 */
+      --muted: #94a3b8;      /* slate-400 */
+      --text: #e5e7eb;       /* gray-200 */
+      --primary: #22c55e;    /* green-500 */
+      --accent: #38bdf8;     /* sky-400 */
+      --danger: #ef4444;     /* red-500 */
+      --warn: #f59e0b;       /* amber-500 */
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 10% 0%, #111827 0%, var(--bg) 60%);
+      color: var(--text);
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px; }
+    header { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    header h1 { font-size: clamp(1.4rem, 1.2rem + 1.2vw, 2.2rem); margin: 0; }
+    header p { margin: 0; color: var(--muted); }
+
+    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 18px; }
+    @media (min-width: 920px) { .grid { grid-template-columns: 1.2fr .8fr; } }
+
+    .card { background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+    .card h2 { margin-top: 0; font-size: 1.1rem; letter-spacing: 0.3px; }
+    .muted { color: var(--muted); }
+    .range { font-variant-numeric: tabular-nums; }
+
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input[type="number"] { width: 90px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); color: var(--text); font-size: 1rem; }
+    input[type="number"]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+    button { cursor: pointer; border: none; border-radius: 999px; padding: 10px 14px; font-weight: 600; color: #0b1020; background: var(--text); transition: transform .04s ease, filter .2s ease; }
+    button:hover { filter: brightness(1.05); }
+    button:active { transform: translateY(1px); }
+
+    .btn-primary { background: var(--primary); color: #052e16; }
+    .btn-accent { background: var(--accent); color: #03131f; }
+    .btn-danger { background: var(--danger); color: #220606; }
+    .btn-ghost { background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,0.16); }
+    .compact { padding: 8px 10px; }
+
+    .status { min-height: 2.25em; margin: 6px 0 2px; font-weight: 600; }
+    .status.ok { color: var(--primary); }
+    .status.warn { color: var(--warn); }
+    .status.bad { color: var(--danger); }
+
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); }
+
+    .history { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .guess { padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); font-variant-numeric: tabular-nums; }
+
+    .algo-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .note { font-size: .92rem; color: var(--muted); }
+    code { background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); }
+    footer { margin-top: 22px; color: var(--muted); font-size: .9rem; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Guess the Number <span class="muted">(1–15)</span></h1>
+      <p class="muted">Human-play + auto demos of <strong>linear</strong>, <strong>random</strong>, and <strong>binary</strong> strategies.</p>
+    </header>
+
+    <div class="grid" role="main">
+      <!-- Game panel -->
+      <section class="card" aria-labelledby="game-title">
+        <h2 id="game-title">Play the game</h2>
+        <p>I'm thinking of a number between <span class="range" id="min">1</span> and <span class="range" id="max">15</span>. Try to guess it! I'll tell you if you're too high or too low.</p>
+
+        <div class="controls" aria-label="Guess controls">
+          <label for="guess" class="muted">Your guess</label>
+          <input id="guess" name="guess" type="number" inputmode="numeric" min="1" max="15" placeholder="1–15" aria-describedby="feedback" />
+          <button id="submit" class="btn-primary">Guess</button>
+          <button id="new" class="btn-ghost">New Game</button>
+          <button id="reveal" class="btn-danger compact" title="Show the secret number">Reveal</button>
+        </div>
+
+        <div id="feedback" class="status" aria-live="polite"></div>
+
+        <div class="row" aria-label="Stats">
+          <div class="pill" title="Number of guesses so far">Guesses: <strong id="count">0</strong></div>
+          <div class="pill" title="Current search space">Range: <strong id="rangeLabel">1–15</strong></div>
+        </div>
+
+        <div>
+          <div class="muted" style="margin-top:10px">History:</div>
+          <div id="history" class="history" aria-label="Guess history"></div>
+        </div>
+      </section>
+
+      <!-- Algorithms demo -->
+      <aside class="card" aria-labelledby="algo-title">
+        <h2 id="algo-title">Algorithm demos</h2>
+        <p class="note">Watch how different strategies take different numbers of steps to find the same secret.</p>
+        <div class="algo-list">
+          <button id="auto-linear" class="btn-accent">Auto: Linear</button>
+          <button id="auto-random" class="btn-accent">Auto: Random</button>
+          <button id="auto-binary" class="btn-accent">Auto: Binary</button>
+        </div>
+        <p class="note" style="margin-top:10px">Binary search is optimal here and should finish in ≤ <code>⌈log₂(15)⌉ = 4</code> guesses.
+        </p>
+      </aside>
+    </div>
+
+    <footer>
+      <p>Built for teaching: differences in algorithmic efficiency for the same problem. Use this on GitHub Pages by committing as <code>index.html</code> in a public repo and enabling Pages in settings (branch <code>main</code>, folder <code>/root</code>).</p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const min = 1, max = 15;
+      let secret = rand(min, max);
+      let guesses = 0;
+      let lowBound = min, highBound = max;
+      const elGuess = document.getElementById('guess');
+      const elSubmit = document.getElementById('submit');
+      const elNew = document.getElementById('new');
+      const elReveal = document.getElementById('reveal');
+      const elFeedback = document.getElementById('feedback');
+      const elHistory = document.getElementById('history');
+      const elCount = document.getElementById('count');
+      const rangeLabel = document.getElementById('rangeLabel');
+
+      document.getElementById('min').textContent = min;
+      document.getElementById('max').textContent = max;
+      rangeLabel.textContent = `${min}\u2013${max}`;
+
+      elSubmit.addEventListener('click', onGuess);
+      elNew.addEventListener('click', reset);
+      elReveal.addEventListener('click', () => {
+        setStatus(`Secret was <strong>${secret}</strong>. Starting a new game…`, 'warn');
+        reset();
+      });
+      elGuess.addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') onGuess();
+      });
+
+      // Auto strategies
+      document.getElementById('auto-linear').addEventListener('click', () => autoplay(linearStrategy()));
+      document.getElementById('auto-random').addEventListener('click', () => autoplay(randomStrategy()));
+      document.getElementById('auto-binary').addEventListener('click', () => autoplay(binaryStrategy()));
+
+      focusGuess();
+
+      function onGuess() {
+        const val = Number(elGuess.value);
+        if (!Number.isInteger(val) || val < lowBound || val > highBound) {
+          pulse(elGuess);
+          setStatus(`Enter an integer in the current range <strong>${lowBound}\u2013${highBound}</strong>.`, 'bad');
+          return;
+        }
+        guesses++;
+        elCount.textContent = guesses;
+        addHistory(val);
+
+        if (val === secret) {
+          setStatus(`Correct! <strong>${val}</strong> in <strong>${guesses}</strong> ${guesses===1?'guess':'guesses'}. New game ready.`, 'ok');
+          // Start a fresh secret but keep feedback visible
+          secret = rand(min, max);
+          lowBound = min; highBound = max;
+          rangeLabel.textContent = `${lowBound}\u2013${highBound}`;
+        } else if (val > secret) {
+          highBound = Math.min(highBound, val - 1);
+          setStatus(`Too high. Try ≤ <strong>${highBound}</strong>.`, 'warn');
+          rangeLabel.textContent = `${lowBound}\u2013${highBound}`;
+        } else {
+          lowBound = Math.max(lowBound, val + 1);
+          setStatus(`Too low. Try ≥ <strong>${lowBound}</strong>.`, 'warn');
+          rangeLabel.textContent = `${lowBound}\u2013${highBound}`;
+        }
+        elGuess.value = '';
+        focusGuess();
+      }
+
+      function reset() {
+        secret = rand(min, max);
+        guesses = 0;
+        lowBound = min; highBound = max;
+        elCount.textContent = '0';
+        rangeLabel.textContent = `${lowBound}\u2013${highBound}`;
+        elHistory.innerHTML = '';
+        elGuess.value = '';
+        setStatus('New round! Make a guess.', '');
+        focusGuess();
+      }
+
+      function rand(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+      function setStatus(html, level='') {
+        elFeedback.className = `status ${level}`.trim();
+        elFeedback.innerHTML = html;
+      }
+      function addHistory(val) {
+        const chip = document.createElement('span');
+        chip.className = 'guess';
+        chip.textContent = val;
+        elHistory.prepend(chip);
+      }
+      function focusGuess() { setTimeout(() => elGuess.focus(), 0); }
+      function pulse(el) {
+        el.animate([{ boxShadow: '0 0 0 0 rgba(239,68,68,0.8)' }, { boxShadow: '0 0 0 8px rgba(239,68,68,0)' }], { duration: 350, easing: 'ease-out' });
+      }
+
+      // --- Autoplay framework ---
+      let autoplaying = false; let stopAuto = () => {};
+      async function autoplay(strategy) {
+        if (autoplaying) { return; }
+        reset();
+        autoplaying = true;
+        const thisSecret = secret; // freeze target for fair comparison
+        setStatus(`Autoplay: <strong>${strategy.name}</strong>`, '');
+        const abort = { cancelled: false };
+        stopAuto = () => { abort.cancelled = true; };
+
+        try {
+          const gen = strategy.fn({ low: min, high: max });
+          for await (const guess of gen) {
+            if (abort.cancelled) break;
+            await sleep(420); // pacing for visibility
+            elGuess.value = guess;
+            // Evaluate against frozen secret (do not mutate secret during autoplay)
+            let feedback;
+            if (guess === thisSecret) feedback = 'correct';
+            else if (guess > thisSecret) feedback = 'high';
+            else feedback = 'low';
+
+            // Apply same UI effects as manual play, but using the evolving bounds
+            guesses++; elCount.textContent = guesses; addHistory(guess);
+            if (feedback === 'correct') {
+              setStatus(`✔ ${strategy.name}: found <strong>${guess}</strong> in <strong>${guesses}</strong> guesses.`, 'ok');
+              break;
+            } else if (feedback === 'high') {
+              highBound = Math.min(highBound, guess - 1);
+              setStatus(`Too high → new range ${lowBound}–${highBound}`, 'warn');
+            } else {
+              lowBound = Math.max(lowBound, guess + 1);
+              setStatus(`Too low → new range ${lowBound}–${highBound}`, 'warn');
+            }
+            rangeLabel.textContent = `${lowBound}\u2013${highBound}`;
+            gen.next(feedback); // send feedback back to strategy if it reads it
+          }
+        } finally {
+          autoplaying = false; stopAuto = () => {};
+          // prepare for normal play with a fresh round
+          reset();
+        }
+      }
+
+      function sleep(ms) { return new Promise(res => setTimeout(res, ms)); }
+
+      // Strategy helpers return async generators
+      function linearStrategy() {
+        return {
+          name: 'Linear Search',
+          fn: async function* ({ low, high }) {
+            for (let x = low; x <= high; x++) { yield x; }
+          }
+        };
+      }
+      function randomStrategy() {
+        return {
+          name: 'Random Guessing',
+          fn: async function* ({ low, high }) {
+            const tried = new Set();
+            while (tried.size < (high - low + 1)) {
+              let g;
+              do { g = rand(low, high); } while (tried.has(g));
+              tried.add(g); yield g;
+            }
+          }
+        };
+      }
+      function binaryStrategy() {
+        return {
+          name: 'Binary Search',
+          fn: async function* ({ low, high }) {
+            let lo = low, hi = high;
+            while (lo <= hi) {
+              const mid = Math.floor((lo + hi) / 2);
+              const feedback = yield mid;
+              if (feedback === 'correct') break;
+              if (feedback === 'high') hi = mid - 1; else if (feedback === 'low') lo = mid + 1;
+            }
+          }
+        };
+      }
+    })();
+  </script>
+</body>
+</html>
